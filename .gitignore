@@ -1,0 +1,47 @@
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Python local env
+.venv/
+__pycache__/
+*.pyc
+
+# CMake / build outputs
+build/
+dist/
+examples/cli/dist/
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+Makefile
+compile_commands.json
+
+# Runtime compiled libraries and binaries
+*.so
+*.so.*
+*.a
+*.dylib
+*.dll
+*.exe
+
+# Project runtime outputs
+runtimes/mnn/lib/
+runtimes/espeak_ng/lib/
+
+# Local language/model assets (large, machine-specific)
+assets/models/
+assets/linguistic/espeak-ng-data/
+assets/voices/*
+!assets/voices/.gitkeep
+
+# Third-party build artifacts
+third_party/**/build/
+
+# Audio outputs and temporary files
+*.wav
+*.pcm
+*.tmp
+*.log
