@@ -12,7 +12,7 @@
 自定义 ONNX 转换并运行：
 
 ```bash
-./run_onnx_demo.sh ./assets/models/tts/onnx/kokoro/model_q8f16.onnx
+./onnx2mnn.sh ./assets/models/tts/kokoro/en/model.onnx
 ```
 
 ## 目录结构

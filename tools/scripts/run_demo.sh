@@ -18,22 +18,27 @@ fi
 
 MODEL_PATH=""
 VOICE_PATH=""
+TOKENIZER_PATH=""
 case "${LANG_OR_MODEL}" in
   en)
-    MODEL_PATH="${ROOT_DIR}/assets/models/tts/mnn/kokoro/en/model.mnn"
-    VOICE_PATH="${ROOT_DIR}/assets/models/tts/onnx/kokoro/en/voices/af.bin"
+    MODEL_PATH="${ROOT_DIR}/assets/models/tts/kokoro/en/model.mnn"
+    VOICE_PATH="${ROOT_DIR}/assets/voices/en/af.bin"
+    TOKENIZER_PATH="${ROOT_DIR}/assets/voices/en/tokenizer.json"
     ;;
   zh|zh_cn|cn)
-    MODEL_PATH="${ROOT_DIR}/assets/models/tts/mnn/kokoro/zh_cn/model.mnn"
-    VOICE_PATH="${ROOT_DIR}/assets/models/tts/onnx/kokoro/zh_cn/af_maple.bin"
+    MODEL_PATH="${ROOT_DIR}/assets/models/tts/kokoro/zh_cn/model.mnn"
+    VOICE_PATH="${ROOT_DIR}/assets/voices/zh_cn/af_maple.bin"
+    TOKENIZER_PATH="${ROOT_DIR}/assets/voices/zh_cn/tokenizer.json"
     ;;
   *)
     MODEL_PATH="${LANG_OR_MODEL}"
     lower_model="$(echo "${MODEL_PATH}" | tr '[:upper:]' '[:lower:]')"
     if [[ "${lower_model}" == *"zh_cn"* ]]; then
-      VOICE_PATH="${ROOT_DIR}/assets/models/tts/onnx/kokoro/zh_cn/af_maple.bin"
+      VOICE_PATH="${ROOT_DIR}/assets/voices/zh_cn/af_maple.bin"
+      TOKENIZER_PATH="${ROOT_DIR}/assets/voices/zh_cn/tokenizer.json"
     else
-      VOICE_PATH="${ROOT_DIR}/assets/models/tts/onnx/kokoro/en/voices/af.bin"
+      VOICE_PATH="${ROOT_DIR}/assets/voices/en/af.bin"
+      TOKENIZER_PATH="${ROOT_DIR}/assets/voices/en/tokenizer.json"
     fi
     ;;
 esac
@@ -62,8 +67,18 @@ fi
 if [[ ! -f "${MODEL_PATH}" ]]; then
   echo "Model file not found: ${MODEL_PATH}"
   echo "Please make sure Kokoro model assets exist under:"
-  echo "  ${ROOT_DIR}/assets/models/tts/mnn/kokoro"
-  echo "  ${ROOT_DIR}/assets/models/tts/onnx/kokoro"
+  echo "  ${ROOT_DIR}/assets/models/tts/kokoro"
+  exit 1
+fi
+
+if [[ ! -f "${TOKENIZER_PATH}" ]]; then
+  echo "Tokenizer file not found: ${TOKENIZER_PATH}"
+  echo "Missing tokenizer causes: Failed to build input_ids for segment"
+  exit 1
+fi
+
+if [[ ! -f "${VOICE_PATH}" ]]; then
+  echo "Voice file not found: ${VOICE_PATH}"
   exit 1
 fi
 

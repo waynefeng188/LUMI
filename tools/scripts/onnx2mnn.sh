@@ -9,12 +9,12 @@ CONVERTER="${REPO_DIR}/build/MNNConvert"
 if [[ $# -lt 1 ]]; then
   echo "Usage: $0 <onnx_model_path> [mnn_output_path]"
   echo "Example:"
-  echo "  $0 \"${ROOT_DIR}/assets/models/tts/onnx/kokoro/model_q8f16.onnx\""
+  echo "  $0 \"${ROOT_DIR}/assets/models/tts/kokoro/en/model.onnx\""
   exit 1
 fi
 
 ONNX_MODEL="$1"
-MNN_MODEL="${2:-${ROOT_DIR}/assets/models/tts/mnn/$(basename "${ONNX_MODEL%.onnx}").mnn}"
+MNN_MODEL="${2:-${ROOT_DIR}/assets/models/tts/kokoro/$(basename "${ONNX_MODEL%.onnx}").mnn}"
 
 if [[ ! -f "${ONNX_MODEL}" ]]; then
   echo "ONNX model not found: ${ONNX_MODEL}"
@@ -55,5 +55,5 @@ if [[ ${convert_status} -ne 0 || ! -f "${MNN_MODEL}" ]]; then
   exit 1
 fi
 
-echo "[2/2] Running MNN demo with converted model..."
-"${ROOT_DIR}/tools/scripts/run_demo.sh" "${MNN_MODEL}"
+echo "[2/2] Conversion finished."
+echo "Generated MNN model: ${MNN_MODEL}"

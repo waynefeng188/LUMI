@@ -36,7 +36,7 @@
   - 当前 Linux 脚本：
     - `build_linux.sh`
     - `run_demo.sh`
-    - `run_onnx_demo.sh`
+    - `onnx2mnn.sh`
 
 ## 当前构建链路（Linux）
 
