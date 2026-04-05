@@ -1,6 +1,11 @@
-add_executable(offline_tts_cli src/main.cpp)
+add_executable(offline_tts_cli
+    src/main.cpp
+    ../../core/src/tts/TtsSession.cpp
+    ../../core/src/tts/TtsOfflineBiz.cpp
+)
 
 target_include_directories(offline_tts_cli PRIVATE
+    ${CMAKE_SOURCE_DIR}/core/src/tts
     ${CMAKE_SOURCE_DIR}/runtimes/mnn/include
     ${CMAKE_SOURCE_DIR}/third_party/espeak-ng/src/include
 )
