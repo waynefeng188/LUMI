@@ -31,11 +31,11 @@ compile_commands.json
 runtimes/mnn/lib/
 runtimes/espeak_ng/lib/
 
-# Local language/model assets (large, machine-specific)
-assets/models/
-assets/linguistic/espeak-ng-data/
-assets/voices/*
-!assets/voices/.gitkeep
+# Assets are managed in Git/Git LFS.
+# Keep source assets trackable; ignore only local temp/cache artifacts.
+assets/**/*.tmp
+assets/**/.DS_Store
+assets/**/Thumbs.db
 
 # Third-party build artifacts
 third_party/**/build/

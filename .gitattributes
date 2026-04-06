@@ -1,0 +1,4 @@
+assets/models/**/*.mnn filter=lfs diff=lfs merge=lfs -text
+assets/models/**/*.bin filter=lfs diff=lfs merge=lfs -text
+assets/voices/**/*.bin filter=lfs diff=lfs merge=lfs -text
+assets/models/**/*.weight filter=lfs diff=lfs merge=lfs -text
