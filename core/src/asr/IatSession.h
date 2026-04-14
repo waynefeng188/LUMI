@@ -134,7 +134,7 @@ public:
     virtual int setScene(IatScene scene, const std::string& custom = "") = 0;
 
     /**
-     * @brief 更新初始提示词（主要用于离线 whisper）
+     * @brief 更新初始提示词（主要用于离线 Moonshine）
      *   可在两次 DS_END 之间更换，对下次推理生效
      *   在线模式：部分厂商支持通过 hotword/context 字段实现近似效果，不支持则忽略
      * @param prompt 提示词文本，如 "以下是医学会议记录："
@@ -145,7 +145,7 @@ public:
     /**
      * @brief 运行时更新说话人分离配置
      *   在线：下一次 start() 生效（部分厂商支持会话中更新）
-     *   离线：当前 whisper.cpp 不支持，预留供后续分离方案集成
+     *   离线：当前 Moonshine/MNN 路径不支持，预留供后续分离方案集成
      *
      *   调用时机约束：
      *     Idle / Running 状态下均可调用；Closing 状态下调用将被忽略
@@ -206,7 +206,7 @@ public:
         void*                  cbContext = nullptr);
 
     /**
-     * @brief 创建强制离线识别会话（whisper.cpp）
+     * @brief 创建强制离线识别会话（Moonshine + MNN）
      *   内部构造 IatOfflineBiz，调用方不感知具体实现类
      *
      * @param config    离线识别参数（模型路径、解码策略、时间戳等）

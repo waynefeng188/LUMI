@@ -38,7 +38,7 @@ typedef void* IatSessionHandle;
 typedef enum IatModeC {
     IAT_MODE_AUTO    = 0,  /* 自动：网络可达时走在线，否则降级到离线 */
     IAT_MODE_ONLINE  = 1,  /* 强制在线 */
-    IAT_MODE_OFFLINE = 2   /* 强制离线（whisper.cpp 本地推理） */
+    IAT_MODE_OFFLINE = 2   /* 强制离线（Moonshine + MNN 本地推理） */
 } IatModeC;
 
 /* ─────────────────────────────────────────────────────────────────────────
@@ -146,7 +146,7 @@ typedef struct IatOnlineConfigC {
 } IatOnlineConfigC;
 
 /* ─────────────────────────────────────────────────────────────────────────
- * 离线识别配置（whisper.cpp）
+ * 离线识别配置（Moonshine + MNN）
  * ───────────────────────────────────────────────────────────────────────── */
 typedef struct IatOfflineConfigC {
     /* 模型（必填） */
@@ -157,7 +157,7 @@ typedef struct IatOfflineConfigC {
     int                  detect_language;  /* 1=自动检测，0=使用 language 字段 */
 
     /* 音频 */
-    int                  sample_rate;      /* 默认 16000，whisper 固定要求 */
+    int                  sample_rate;      /* 默认 16000，Moonshine 默认要求 */
 
     /* 场景/提示词 */
     const char*          initial_prompt;   /* NULL 时忽略 */
@@ -170,7 +170,7 @@ typedef struct IatOfflineConfigC {
     int                  translate;             /* 翻译为英文，默认 0 */
 
     /* VAD */
-    int                  enable_vad;       /* whisper 内置 VAD，默认 0 */
+    int                  enable_vad;       /* 本地 VAD 分段，默认 0 */
     const char*          vad_model_path;   /* NULL 时忽略 */
 
     /* 热词 */
@@ -248,7 +248,7 @@ int  IatSession_SetScene        (IatSessionHandle handle,
                                   IatSceneC        scene,
                                   const char*      custom);
 
-/* 更新初始提示词（主要用于离线 whisper） */
+/* 更新初始提示词（主要用于离线 Moonshine） */
 int  IatSession_SetInitialPrompt(IatSessionHandle handle,
                                   const char*      prompt);
 

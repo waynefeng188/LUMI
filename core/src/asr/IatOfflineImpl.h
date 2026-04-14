@@ -2,7 +2,7 @@
 //  IatOfflineImpl.h
 //  LUMI
 //
-//  离线语音识别实现层（基于 whisper.cpp）
+//  离线语音识别实现层（基于 Moonshine + MNN）
 //
 
 #ifndef IatOfflineImpl_h
@@ -12,6 +12,8 @@
 #include <string>
 #include <vector>
 #include <memory>
+#include <map>
+#include <utility>
 #include "rbuffer.h"
 #include "LUMIAPI.h"
 
@@ -23,8 +25,11 @@
 #define IAT_OFFLINE_MSG_RESULT          4
 #define IAT_OFFLINE_MSG_EXIT            5
 
-// whisper_context 前向声明，避免在头文件中引入 whisper.h
-struct whisper_context;
+namespace MNN {
+class Interpreter;
+class Session;
+class Tensor;
+}
 
 namespace LUMI {
 
@@ -36,10 +41,10 @@ enum IatOfflineBizStatus
     IAT_OFFLINE_BS_SESSION_END,
 };
 
-// 解码策略，与 whisper_sampling_strategy 对应
+// 解码策略（Moonshine 解码）
 enum IatDecodingStrategy
 {
-    IAT_DECODING_GREEDY      = 0,  // whisper 默认贪心策略（速度快）
+    IAT_DECODING_GREEDY      = 0,  // 贪心（速度快）
     IAT_DECODING_BEAM_SEARCH = 1,  // beam search（精度略高，速度略慢）
 };
 
@@ -67,7 +72,7 @@ public:
 
     // 结果处理
     void processResult(const std::string& result, ResultStatus status);
-    void processSegmentResult(struct whisper_context* ctx, int segIdx, ResultStatus status);
+    void processSegmentResult(const std::string& result, int segIdx, ResultStatus status);
     void processError(int code, const std::string& desc);
 
     // 线程管理
@@ -86,20 +91,44 @@ private:
     void setBizStatus(IatOfflineBizStatus bs) { mBizStatus = bs; }
     int  loadModel(const std::string& modelPath);
     int  runInference();
+    int  parseParams(const std::string& params);
+    int  ensureModelLoaded();
+    int  inferSegment(const std::vector<float>& audio,
+                      int segmentIndex,
+                      int startSample,
+                      int endSample);
 
     // 将 float32 样本追加到缓冲区，并在 DS_END/DS_ONESHOT 时触发推理
     int  appendAndTrigger(DataStatus ds, const float* samples, size_t nSamples);
+    std::vector<std::pair<int, int>> detectSpeechSegments(const std::vector<float>& audio) const;
+    std::string decodeTokensToText(const std::vector<int>& tokenIds) const;
+    std::string buildResultJson(const std::string& text,
+                                const std::vector<int>& tokenIds,
+                                const std::vector<float>& tokenConfs,
+                                int segmentIndex,
+                                int startSample,
+                                int endSample,
+                                bool isFinal) const;
+    bool loadTokenizer(const std::string& tokenizerPath);
+    bool loadGenerationConfig(const std::string& modelDir);
+    std::string stripPunctuation(const std::string& text) const;
+    std::string trim(const std::string& s) const;
 
 
 private:
-    // whisper 引擎
-    struct whisper_context* mpWhisperCtx;
+    // MNN 推理引擎
+    std::shared_ptr<MNN::Interpreter> mpEncoderInterpreter;
+    std::shared_ptr<MNN::Interpreter> mpDecoderInterpreter;
+    MNN::Session*                     mpEncoderSession;
+    MNN::Session*                     mpDecoderSession;
+    bool                              mbModelLoaded;
+
     std::vector<float>      mAudioBuffer;       // 累积的 float32 PCM 数据
     int                     mNumThreads;        // 推理线程数
 
     // 解码参数
     IatDecodingStrategy     mDecodingStrategy;      // 解码策略
-    bool                    mbTokenTimestamps;       // 词级时间戳（对齐 enableWordTimestamp）
+    bool                    mbTokenTimestamps;       // 词级时间戳（启发式估计）
     bool                    mbTranslate;             // 翻译为英文
     std::string             mInitialPrompt;          // 初始提示词
 
@@ -114,10 +143,24 @@ private:
     std::string             mAccent;
     int                     mSampleRate;
     std::string             mAppID;
+    std::string             mEncoderModelPath;
+    std::string             mDecoderModelPath;
+    std::string             mTokenizerPath;
 
-    // VAD 相关（供 whisper 内置 VAD 使用）
+    // VAD 相关（能量门限分段）
     bool                    mbVadEnable;
     std::string             mVadModelPath;
+    int                     mVadFrameMs;
+    int                     mVadMinSilenceMs;
+    int                     mVadMinSpeechMs;
+    float                   mVadEnergyThreshold;
+
+    // tokenizer / generation config
+    std::map<int, std::string> mIdToToken;
+    int                     mBosTokenId;
+    int                     mEosTokenId;
+    int                     mPadTokenId;
+    int                     mMaxDecodeLen;
 
     // 状态管理
     int                     mErrorCode;

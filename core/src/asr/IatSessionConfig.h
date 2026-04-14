@@ -20,7 +20,7 @@ enum class IatMode
 {
     Auto,    // 自动判断：网络可用时优先走在线，否则降级到离线（需同时提供两套配置）
     Online,  // 强制在线（如无网络则直接返回错误）
-    Offline, // 强制离线（本地 whisper 推理，无需网络）
+    Offline, // 强制离线（本地 Moonshine + MNN 推理，无需网络）
 };
 
 // ─────────────────────────────────────────────────────────────
@@ -59,7 +59,7 @@ enum class IatSessionState
 // 解决"谁在什么时间说了什么"的问题，适用于多人会议、庭审、电话双轨等场景。
 //
 // 在线模式：由云端服务完成分离（各厂商支持程度不同，不支持时忽略此配置）
-// 离线模式：当前 whisper.cpp 不原生支持分离，字段预留供后续集成 pyannote 等方案
+// 离线模式：当前 Moonshine/MNN 路径不原生支持分离，字段预留供后续集成 pyannote 等方案
 // ─────────────────────────────────────────────────────────────
 struct SpeakerDiarizationConfig
 {
@@ -77,7 +77,7 @@ struct SpeakerDiarizationConfig
 // 应用场景/领域
 //
 // 在线模式：通知服务端切换对应的语言模型权重（各厂商实现细节不同）
-// 离线模式：自动在 initial_prompt 前追加领域关键词，引导 whisper 识别方向
+// 离线模式：自动在 initial_prompt 前追加领域关键词，引导 Moonshine 识别方向
 // ─────────────────────────────────────────────────────────────
 enum class IatScene
 {
@@ -138,7 +138,7 @@ struct OnlineIatConfig
 };
 
 // ─────────────────────────────────────────────────────────────
-// 离线识别配置（适用于 whisper.cpp 本地推理）
+// 离线识别配置（适用于 Moonshine + MNN 本地推理）
 //
 // 分组顺序与 OnlineIatConfig 保持一致：
 //   [模型] → [语言] → [音频] → [场景] → [结果控制]
@@ -150,32 +150,32 @@ struct OfflineIatConfig
     std::string modelPath;                      // ggml 模型文件路径（如 ./ggml-base.bin）
 
     // ── 语言 ─────────────────────────────────────────────────────
-    std::string language       = "zh_cn";       // 与在线格式一致，内部自动映射到 ISO 639-1
-    bool        detectLanguage = false;         // true 时忽略 language，由 whisper 自动检测
+    std::string language       = "zh_cn";       // 与在线格式一致，内部自动映射到模型语言控制
+    bool        detectLanguage = false;         // true 时忽略 language，由模型自动检测
 
     // ── 音频 ─────────────────────────────────────────────────────
-    int         sampleRate = 16000;             // whisper 固定要求 16kHz，其他采样率需上层重采样
+    int         sampleRate = 16000;             // 当前 Moonshine 默认 16kHz，其他采样率需上层重采样
 
     // ── 场景/上下文 ──────────────────────────────────────────────
     IatScene    scene = IatScene::Default;      // 自动生成对应领域的 initialPrompt 前缀
     std::string initialPrompt;                  // 手动设置时优先于 scene，引导领域/格式
 
     // ── 结果控制 ─────────────────────────────────────────────────
-    bool enablePunctuation   = true;            // whisper 模型本身能输出标点，false 时后处理去除
+    bool enablePunctuation   = true;            // 模型输出标点，false 时后处理去除
     bool enablePartialResult = true;            // 是否通过 new_segment_callback 下发中间结果
     bool enableWordTimestamp = false;           // 词级时间戳（对齐在线 enableWordTimestamp）
-    bool enableConfidence    = false;           // 词置信度（来自 whisper token.p 字段）
-    bool translate           = false;           // 将识别结果翻译为英文（whisper 内置，在线无此项）
+    bool enableConfidence    = false;           // 词置信度（由 decoder logits 估计）
+    bool translate           = false;           // 预留：翻译开关（在线无此项）
 
     // ── VAD ──────────────────────────────────────────────────────
-    bool        enableVad    = false;           // 使用 whisper 内置 VAD（需对应版本支持）
-    std::string vadModelPath;                   // whisper VAD 模型路径（在线无此项）
+    bool        enableVad    = false;           // 使用本地 VAD 分段
+    std::string vadModelPath;                   // VAD 模型路径预留（在线无此项）
 
     // ── 热词 ─────────────────────────────────────────────────────
     std::vector<std::string> hotWords;          // 追加到 initialPrompt 末尾以提升识别偏向
 
     // ── 说话人分离 ───────────────────────────────────────────────
-    SpeakerDiarizationConfig diarization;       // 预留：当前实现层忽略（whisper 不原生支持）
+    SpeakerDiarizationConfig diarization;       // 预留：当前实现层忽略（Moonshine 路径暂不支持）
 
     // ── 离线专属：解码策略 ───────────────────────────────────────
     enum class DecodingStrategy { Greedy, BeamSearch };

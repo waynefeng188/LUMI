@@ -94,9 +94,16 @@ public:
         std::string version;
         // The bizCode of MNN model
         std::string bizCode;
+        // MetaData
+        std::map<std::string, std::string> metaData;
+        // uuid
+        std::string uuid;
     };
     const Info* getInfo() const;
-    class CloneContext;
+    class CloneContext {
+    public:
+        std::shared_ptr<Executor::RuntimeManager> pRuntimeManager;
+    };
     virtual Module* clone(CloneContext* ctx) const {
         return nullptr;
     }
