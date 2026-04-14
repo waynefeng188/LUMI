@@ -6,9 +6,11 @@
 #include <condition_variable>
 #include <cstdint>
 #include <cstring>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <limits>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -21,6 +23,19 @@ struct WavData {
     int bitsPerSample = 0;
     std::vector<int16_t> monoPcm16;
 };
+
+static bool ParsePositiveInt(const char* text, int* out) {
+    if (text == nullptr || out == nullptr || text[0] == '\0') {
+        return false;
+    }
+    char* end = nullptr;
+    const long v = std::strtol(text, &end, 10);
+    if (end == text || *end != '\0' || v <= 0 || v > std::numeric_limits<int>::max()) {
+        return false;
+    }
+    *out = static_cast<int>(v);
+    return true;
+}
 
 static bool ReadWavPcm16(const std::string& path, WavData* out) {
     if (out == nullptr) {
@@ -124,6 +139,11 @@ int main(int argc, char** argv) {
     std::string wavPath = (argc > 1) ? argv[1] : "./assets/audio/asr_input.wav";
     std::string modelPath = (argc > 2) ? argv[2] : "./assets/models/asr";
     const std::string language = (argc > 3) ? argv[3] : "zh_cn";
+    int chunkMs = 2000;
+    if (argc > 4 && !ParsePositiveInt(argv[4], &chunkMs)) {
+        std::cerr << "Invalid chunk_ms: " << argv[4] << ", fallback to 2000" << std::endl;
+        chunkMs = 2000;
+    }
 
     const std::filesystem::path sourceWav = std::filesystem::path(LUMI_SOURCE_DIR) / "assets/audio/asr_input.wav";
     const std::filesystem::path sourceModel = std::filesystem::path(LUMI_SOURCE_DIR) / "assets/models/asr";
@@ -153,6 +173,7 @@ int main(int argc, char** argv) {
     std::cout << "WAV: " << wavPath << std::endl;
     std::cout << "Model dir: " << modelPath << std::endl;
     std::cout << "Language: " << language << std::endl;
+    std::cout << "Chunk ms: " << chunkMs << " (<=0 means oneshot)" << std::endl;
 
     LUMI::OfflineIatConfig cfg;
     cfg.modelPath = modelPath;
@@ -224,14 +245,58 @@ int main(int argc, char** argv) {
         return 1;
     }
 
-    ret = session->writeAudio(LUMI::DS_ONESHOT,
-                              wav.monoPcm16.data(),
-                              wav.monoPcm16.size() * sizeof(int16_t));
-    if (ret != LUMI_SUCCESS) {
-        std::cerr << "session->writeAudio failed: " << ret << std::endl;
-        session->cancel();
-        LUMI::IatSession::cleanup();
-        return 1;
+    size_t sentChunks = 0;
+    if (chunkMs <= 0) {
+        ret = session->writeAudio(LUMI::DS_ONESHOT,
+                                  wav.monoPcm16.data(),
+                                  wav.monoPcm16.size() * sizeof(int16_t));
+        if (ret != LUMI_SUCCESS) {
+            std::cerr << "session->writeAudio failed: " << ret << std::endl;
+            session->cancel();
+            LUMI::IatSession::cleanup();
+            return 1;
+        }
+        sentChunks = 1;
+    } else {
+        const size_t samplesPerChunk = static_cast<size_t>(
+            std::max(1, wav.sampleRate * chunkMs / 1000));
+        size_t chunkIdx = 0;
+        for (size_t offset = 0; offset < wav.monoPcm16.size(); offset += samplesPerChunk, ++chunkIdx) {
+            const size_t n = std::min(samplesPerChunk, wav.monoPcm16.size() - offset);
+            int prevFinalCount = 0;
+            {
+                std::lock_guard<std::mutex> lk(cb.mtx);
+                prevFinalCount = cb.finalCount;
+            }
+            const int16_t* chunkPtr = wav.monoPcm16.data() + offset;
+            size_t chunkSamplesToSend = n;
+            std::vector<int16_t> paddedChunk;
+            if (n < samplesPerChunk) {
+                paddedChunk.assign(samplesPerChunk, 0);
+                std::copy(chunkPtr, chunkPtr + n, paddedChunk.begin());
+                chunkPtr = paddedChunk.data();
+                chunkSamplesToSend = samplesPerChunk;
+            }
+
+            ret = session->writeAudio(LUMI::DS_ONESHOT,
+                                      chunkPtr,
+                                      chunkSamplesToSend * sizeof(int16_t));
+            if (ret != LUMI_SUCCESS) {
+                std::cerr << "session->writeAudio failed at chunk " << chunkIdx
+                          << ": " << ret << std::endl;
+                session->cancel();
+                LUMI::IatSession::cleanup();
+                return 1;
+            }
+            ++sentChunks;
+
+            {
+                std::unique_lock<std::mutex> lk(cb.mtx);
+                cb.cv.wait_for(lk, std::chrono::seconds(8), [&cb, prevFinalCount]() {
+                    return cb.hasError || cb.finalCount > prevFinalCount;
+                });
+            }
+        }
     }
 
     {
@@ -245,7 +310,7 @@ int main(int argc, char** argv) {
             if (cb.finalCount > 0) {
                 const auto idleMs = std::chrono::duration_cast<std::chrono::milliseconds>(
                     std::chrono::steady_clock::now() - cb.lastEvent).count();
-                if (idleMs > 800) {
+                if (cb.finalCount >= static_cast<int>(sentChunks) || idleMs > 1200) {
                     break;
                 }
             }
