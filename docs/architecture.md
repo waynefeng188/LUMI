@@ -32,14 +32,11 @@
   - Linux 命令行示例，用于端到端验证。
 
 - `tools/scripts/`
-  - 构建与运行脚本入口。
-  - 当前 Linux 脚本：
-    - `build_linux.sh`
-    - `run_demo.sh`
-    - `onnx2mnn.sh`
+  - 工具脚本入口（例如模型转换、历史构建/运行脚本）。
+  - 默认推荐使用手工 `cmake -S/-B` + 直接运行二进制流程。
 
 ## 当前构建链路（Linux）
 
-1. `tools/scripts/build_linux.sh` 编译 eSpeak NG，并同步运行时库与 `espeak-ng-data` 到新目录结构。
-2. 同脚本编译根 CMake 工程，产出 `examples/cli/dist/offline_tts_cli`。
-3. `tools/scripts/run_demo.sh` 负责拼接默认模型路径与运行时环境变量并启动 CLI。
+1. 手工执行 `cmake -S . -B build -DCMAKE_BUILD_TYPE=Release` 生成构建目录。
+2. 执行 `cmake --build build -j$(nproc)` 编译，产出 `build/offline_tts_cli`。
+3. 设置 `LD_LIBRARY_PATH` 后直接运行 `build/offline_tts_cli`，并传入模型/voice/espeak 数据路径。

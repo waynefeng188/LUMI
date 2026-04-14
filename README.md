@@ -15,38 +15,43 @@
 ### 1) 构建
 
 ```bash
-./build_demo.sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build -j"$(nproc)"
 ```
 
-该命令会调用 `tools/scripts/build_linux.sh`，完成：
-- eSpeak NG 构建（如本地缺失）
-- eSpeak 运行时库与语言学数据同步到项目目录
-- CMake 构建 CLI 程序，产物为 `examples/cli/dist/offline_tts_cli`
+构建后 CLI 产物位于：`build/offline_tts_cli`
 
 ### 2) 运行（英文默认模型）
 
 ```bash
-./run_demo.sh en "Hello from offline speech"
+export LD_LIBRARY_PATH="$PWD/runtimes/mnn/lib:$PWD/runtimes/espeak_ng/lib:${LD_LIBRARY_PATH:-}"
+./build/offline_tts_cli \
+  en \
+  "Hello from offline speech" \
+  "$PWD/build/output.wav" \
+  24000 \
+  "$PWD/assets/voices/en/af.bin" \
+  "$PWD/assets/linguistic"
 ```
 
 ## 运行参数说明
 
-`run_demo.sh` 用法：
+`offline_tts_cli` 用法：
 
 ```bash
-./run_demo.sh <en|zh|model_path> "<text>" <output.wav> [sample_rate] [voice_path] [espeak_data_root]
+./build/offline_tts_cli <lang_or_model> "<text>" <output.wav> [sample_rate] [voice_path] [espeak_data_root]
 ```
 
 示例：
 
 ```bash
-./run_demo.sh en "Hello world" ./examples/cli/dist/output_en.wav
-./run_demo.sh ./assets/models/tts/kokoro/en/model.mnn "Custom model test"
+./build/offline_tts_cli en "Hello world" ./build/output_en.wav 24000 ./assets/voices/en/af.bin ./assets/linguistic
+./build/offline_tts_cli ./assets/models/tts/kokoro/en/model.mnn "Custom model test" ./build/output_custom.wav 24000 ./assets/voices/en/af.bin ./assets/linguistic
 ```
 
-脚本会自动设置：
-- `LD_LIBRARY_PATH`（MNN / eSpeak 动态库）
-- 默认 `tokenizer` 与 `voice` 路径（按 en/zh 或模型路径推断）
+提示：
+- 运行前需要设置 `LD_LIBRARY_PATH`（MNN / eSpeak 动态库）
+- 需要显式传入 `voice_path` 与 `espeak_data_root`
 
 说明：
 - 转换器默认路径为仓库上一级目录中的 `build/MNNConvert`
@@ -76,7 +81,7 @@
 - `platforms/`：多端桥接层（linux / android / ios）
 - `assets/`：模型、语音资源、语言学资源
 - `examples/cli/`：Linux CLI 示例程序
-- `tools/scripts/`：构建、运行、模型转换脚本
+- `tools/scripts/`：工具脚本（如模型转换脚本）
 - `third_party/`：第三方依赖源码
 - `docs/`：项目文档
 
