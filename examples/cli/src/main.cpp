@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
+#include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <limits>
@@ -96,7 +97,7 @@ RunConfig ResolveRunConfig(int argc, char** argv) {
     config.modelPath = modelPath;
     config.tokenizerPath = tokenizerPath;
     config.inputText = argc > 2 ? argv[2] : (profile == "zh" ? kDefaultZhText : kDefaultEnText);
-    config.wavPath = argc > 3 ? argv[3] : "./dist/output.wav";
+    config.wavPath = argc > 3 ? argv[3] : "./output.wav";
     config.sampleRate = kDefaultSampleRate;
     if (argc > 4 && !ParsePositiveInt(argv[4], &config.sampleRate)) {
         std::cerr << "Invalid sample rate: " << argv[4]
@@ -112,6 +113,14 @@ RunConfig ResolveRunConfig(int argc, char** argv) {
 bool WriteWavMono16(const std::string& wavPath, const std::vector<char>& pcmBytes, int sampleRate) {
     if (pcmBytes.empty() || sampleRate <= 0) {
         return false;
+    }
+    const std::filesystem::path outPath(wavPath);
+    if (outPath.has_parent_path()) {
+        std::error_code ec;
+        std::filesystem::create_directories(outPath.parent_path(), ec);
+        if (ec) {
+            return false;
+        }
     }
     std::ofstream out(wavPath, std::ios::binary);
     if (!out.is_open()) {
@@ -156,12 +165,57 @@ struct TtsCallbackCtx {
 } // namespace
 
 int main(int argc, char** argv) {
-    const auto config = ResolveRunConfig(argc, argv);
+    auto config = ResolveRunConfig(argc, argv);
+    const std::filesystem::path sourceRoot(LUMI_SOURCE_DIR);
+    if (argc <= 1) {
+        const std::filesystem::path modelFromSource = sourceRoot / "assets/models/tts/kokoro" /
+            (config.profile == "zh" ? "zh_cn/model.mnn" : "en/model.mnn");
+        if (!std::filesystem::exists(config.modelPath) && std::filesystem::exists(modelFromSource)) {
+            config.modelPath = modelFromSource.string();
+        }
+    }
+    if (argc <= 5) {
+        const std::filesystem::path voiceFromSource = sourceRoot / "assets/voices" /
+            (config.profile == "zh" ? "zh_cn/af_maple.bin" : "en/af.bin");
+        if (!std::filesystem::exists(config.voicePath) && std::filesystem::exists(voiceFromSource)) {
+            config.voicePath = voiceFromSource.string();
+        }
+    }
+    if (argc <= 6) {
+        const std::filesystem::path espeakFromSource = sourceRoot / "assets/linguistic";
+        if (!std::filesystem::exists(config.espeakDataPath) && std::filesystem::exists(espeakFromSource)) {
+            config.espeakDataPath = espeakFromSource.string();
+        }
+    }
+    const std::filesystem::path tokenizerFromSource = sourceRoot / "assets/voices" /
+        (config.profile == "zh" ? "zh_cn/tokenizer.json" : "en/tokenizer.json");
+    if (!std::filesystem::exists(config.tokenizerPath) && std::filesystem::exists(tokenizerFromSource)) {
+        config.tokenizerPath = tokenizerFromSource.string();
+    }
+
     std::cout << "Language/profile: " << config.profile << std::endl;
     std::cout << "Using model: " << config.modelPath << std::endl;
     std::cout << "Using tokenizer: " << config.tokenizerPath << std::endl;
     std::cout << "Using voice: " << config.voicePath << std::endl;
     std::cout << "Input text: " << config.inputText << std::endl;
+
+    if (!std::filesystem::exists(config.modelPath)) {
+        std::cerr << "Model file not found: " << config.modelPath << std::endl;
+        std::cerr << "Hint: pass an absolute model path as argv[1], or run from repo root." << std::endl;
+        return 1;
+    }
+    if (!std::filesystem::exists(config.tokenizerPath)) {
+        std::cerr << "Tokenizer file not found: " << config.tokenizerPath << std::endl;
+        return 1;
+    }
+    if (!std::filesystem::exists(config.voicePath)) {
+        std::cerr << "Voice file not found: " << config.voicePath << std::endl;
+        return 1;
+    }
+    if (!std::filesystem::exists(config.espeakDataPath)) {
+        std::cerr << "eSpeak data path not found: " << config.espeakDataPath << std::endl;
+        return 1;
+    }
 
     TtsCallbackCtx cbCtx;
     LUMI::TtsCallbacks callbacks;
